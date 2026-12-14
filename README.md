@@ -14,6 +14,9 @@ Jogo de aventura isométrico na Era Hiboriana de Conan, de Robert E. Howard. Via
 
 - **Clique no chão / WASD**: movimentar o personagem
 - **Espaço**: golpear
+- **H**: comer carne (+35 HP)
+- **F**: forjar melhoria de machado/armadura quando tiver recursos
+- **E**: entrar na cidade / falar com o aliado
 - **M**: abrir/fechar o mapa
 - **T**: avançar 3 horas no tempo do jogo
 - **Q**: girar câmera (nas fases das cidades)
