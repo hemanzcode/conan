@@ -34,6 +34,11 @@ button:hover{background:#ecd9ac}button:focus-visible{outline:3px solid #fff}butt
 #atlas[hidden]{display:none}
 #atlas p{margin:0;text-align:center}
 #compass{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:clamp(108px,19vw,190px);width:48px;height:48px;pointer-events:none}
+#joy{position:fixed;left:max(18px,env(safe-area-inset-left,0px));top:40%;transform:translateY(-50%);width:92px;height:92px;border-radius:50%;background:#120c0844;border:2px solid var(--edge);touch-action:none;z-index:12;display:none}
+#joy i{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px;border-radius:50%;background:#d9c393cc;border:2px solid var(--ink);box-shadow:0 2px 8px #0008}
+@media(pointer:coarse){#joy{display:block}}
+@media(max-height:420px){#joy{top:38%;width:76px;height:76px}#joy i{width:34px;height:34px;margin:-17px}}
+#spbtn,#f-sp{background:#2f4a6a;color:#eef2f6}#ultbtn,#f-ult{background:#5a2d75;color:#f0dfb4}
 @media(max-width:640px){#bar{gap:5px}#bar button{font-size:13px;padding:6px 8px}.farm-hud{font-size:12px;padding:4px 8px;gap:3px 8px}#msg{font-size:14px;padding:5px 10px}}
 @media(max-width:560px){#compass{display:none}#place{font-size:18px}#info{max-width:48vw;min-width:0;padding:6px 8px}}
 </style>
@@ -46,8 +51,9 @@ button:hover{background:#ecd9ac}button:focus-visible{outline:3px solid #fff}butt
 <button id="enter" hidden></button>
 <div id="msg"></div>
 <div id="farm-hud" class="farm-hud"></div>
-<div id="bar"><button id="atk">Golpear (espaço)</button><button id="healbtn">Comer (0) [H]</button><button id="craftbtn">Forjar (F)</button><button id="timebtn">Avançar 3 h (T)</button><button id="mapbtn">Mapa (M)</button><button id="zin">Aproximar</button><button id="zout">Afastar</button></div>
+<div id="bar"><button id="atk">Golpear (espaço)</button><button id="spbtn" hidden>Especial (R)</button><button id="ultbtn" hidden>Fúria (G)</button><button id="healbtn">Comer (0) [H]</button><button id="craftbtn">Forjar (F)</button><button id="timebtn">Avançar 3 h (T)</button><button id="mapbtn">Mapa (M)</button><button id="zin">Aproximar</button><button id="zout">Afastar</button></div>
 </div>
+<div id="joy"><i></i></div>
 <div id="atlas" hidden><p>Toque em qualquer ponto em terra para viajar até lá.</p><canvas id="big"></canvas><button id="close">Fechar mapa (Esc)</button></div>
 <div id="fase" hidden>
 <canvas id="gl" aria-label="Fase da cidade"></canvas><canvas id="fx"></canvas><div id="vig"></div>
@@ -58,7 +64,7 @@ button:hover{background:#ecd9ac}button:focus-visible{outline:3px solid #fff}butt
 <div class="hud-bottom" id="f-hud-bottom">
 <div id="f-say"></div>
 <div id="f-farm" class="farm-hud"></div>
-<div id="f-bar"><button id="f-atk">Golpear (espaço)</button><button id="f-heal">Comer (0) [H]</button><button id="f-craft">Forjar (F)</button><button id="f-use" hidden></button><button id="f-time">Avançar 3 h (T)</button><button id="f-rl">Girar câmera (Q)</button><button id="f-out">Sair para o mapa</button></div>
+<div id="f-bar"><button id="f-atk">Golpear (espaço)</button><button id="f-sp" hidden>Especial (R)</button><button id="f-ult" hidden>Fúria (G)</button><button id="f-heal">Comer (0) [H]</button><button id="f-craft">Forjar (F)</button><button id="f-use" hidden></button><button id="f-time">Avançar 3 h (T)</button><button id="f-rl">Girar câmera (Q)</button><button id="f-out">Sair para o mapa</button></div>
 </div>
 </div>
 <style>
@@ -102,6 +108,26 @@ const CLIMA={storm:["Tempestade",[.68,.72,.85],"#2a3146",.5,.55],dawnfog:["Nebli
  jungle:["Umidade da selva",[.82,1.02,.82],"#2c4c32",.65,.65],clear:["Ar limpo",[1.04,1.02,1],"#cbd8e8",.1,.1],monsoon:["Monção",[.8,.86,.86],"#667678",.6,.55],mist:["Névoa branca",[.9,.98,1.02],"#c3ced2",.8,.85]};
 function skyNow(key){const c=CLIMA[key],L=Tempo.light(),dim=1-L.night*.78,f=[1,3,5].map(i=>parseInt(c[2].slice(i,i+2),16)/255*dim);
  return[L.sun.map((v,i)=>v*c[1][i]),L.dir,L.amb.map((v,i)=>v*(.5+c[1][i]*.5)),L.fog.map((v,i)=>v+(f[i]-v)*c[3]),c[4],.12+.88*Math.max(L.night,key=="storm"||key=="eerie"?.45:0),L.night]}
+const Joy=(()=>{
+  const el=document.getElementById("joy"),k=el.querySelector("i");
+  let active=false,id=null,ox=0,oy=0,dx=0,dy=0;
+  const R=36;
+  function set(cx,cy){
+    const r=el.getBoundingClientRect(),mx=cx-(r.left+r.width/2),my=cy-(r.top+r.height/2);
+    const d=Math.hypot(mx,my),f=d>R?R/d:1;
+    dx=mx*f;dy=my*f;
+    k.style.transform=`translate(${dx}px,${dy}px)`;
+  }
+  el.addEventListener("pointerdown",e=>{active=true;id=e.pointerId;el.setPointerCapture(id);set(e.clientX,e.clientY);e.preventDefault()});
+  el.addEventListener("pointermove",e=>{if(active&&e.pointerId==id)set(e.clientX,e.clientY)});
+  function end(e){if(e.pointerId==id){active=false;id=null;dx=0;dy=0;k.style.transform="translate(0,0)"}}
+  el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end);
+  return{
+    vx:()=>active?dx/R:0,
+    vz:()=>active?dy/R:0,
+    show:on=>{el.style.display=on?"":"none"}
+  };
+})();
 const Fase=(()=>{
 const api={on:false};
 const $=id=>document.getElementById(id);
@@ -216,7 +242,7 @@ Sukhmet:["bk","jungle","fireflies","Tarde úmida na selva","log","palisade","ido
 Aghrapur:["tu","clear","none","Manhã clara","dome","stone","minaret","cypress",1,"guarda corrompido",7,"O Vizir Negro","Jelal, espião do rei","Um vizir comprou a guarda de Turan. O rei Yezdigerd paga por cabeças, e prefere que eu não diga isso alto.","Turan agradece sem testemunhas."],
 Ayodhya:["ve","monsoon","rain","Chuva de monção","dome","stone","stupa","jungle",0,"adorador de Yama",7,"O Vidente Negro","Devi Jasmina","Magos do monte Yimsha enviam adoradores contra o palácio. Um deles carrega a voz dos mestres.","Vendhya não se ajoelha. Aceite o ouro e a gratidão da Devi."],
 Paikang:["kh","mist","petals","Manhã de névoa","pagoda","stone","pagoda","cherry",0,"demônio de jade",6,"O Senhor da Cabeça de Fera","Sábio Feng","Demônios de jade acordaram sob o pagode. Fere-os aço comum, se a mão não tremer.","O sino pode voltar a tocar."]};
-let data,n=0,cf,th,sky,solids=[],lights=[],fires=[],npcs=[],foes=[],city="",props;
+let data,n=0,cf,th,sky,solids=[],lights=[],fires=[],npcs=[],foes=[],gems=[],gemGot=0,city="",props;
 const add=(mesh,x,y,z,sx,sy,sz,col,mat=0,ry=0,rx=0,rz=0)=>{n=emit(data,n,mesh,T(x,y,z,ry,rx,rz),sx,sy,sz,typeof col=="string"?rgb(col):col,mat)};
 const block=(x,z,w,d)=>solids.push([x-w/2,z-d/2,x+w/2,z+d/2]);
 const light=(x,y,z,r,col,fl=1)=>lights.push({x,y,z,r,col,fl,ph:Math.random()*9});
@@ -401,12 +427,14 @@ function freeSpot(cx,cz,rad){for(let t=0;t<200;t++){const x=cx+(Math.random()-.5
 function makeFoe(kind,boss,x,z){const b=BEAST[kind];return{x,z,hx:x,hz:z,ang:0,walk:0,swing:0,hurt:0,mv:false,hit:0,cd:1,wait:0,stuck:0,bias:Math.random()<.5?1:-1,boss,name:boss?cf[11]:kind,kind:b,look:b?null:LOOK[kind],size:boss?1.75:1,hp:boss?16:3,max:boss?16:3}}
 function spawn(){foes=[];if(st.q<2){const zones=[[-13,2],[12,1],[13,-11],[-13,-11]],zn=zones[seed%4];for(let k=0;k<st.left;k++){const zz=k%3==2?zones[(seed+1)%4]:zn,[x,z]=freeSpot(zz[0],zz[1],9);foes.push(makeFoe(cf[9],false,x,z))}}
  else if(st.q==2){const[x,z]=freeSpot(0,-11,5);foes.push(makeFoe(BOSSB[cf[11]]||cf[9],true,x,z))}}
+function spawnGems(){gems=[];const cnt=3+(seed%2);for(let i=0;i<cnt;i++){const[x,z]=freeSpot((Math.random()-.5)*22,(Math.random()-.5)*22,18);gems.push({x,z,t:Math.random()*6.28})}}
+function tryBoss(){if(st.q!=1||st.left>0)return;if(gemGot<2){if(!st.toldGem){st.toldGem=true;talk(cf[12],"Reúna ao menos 2 Fragmentos de Essência espalhados pela cidade antes de enfrentar o chefe.",8)}return}st.q=2;spawn();talk("Algo se aproxima",`${cf[11]} surge ao norte.`)}
 function people(){npcs=[{x:-7,z:-6.4,ang:.3,name:cf[12],role:"giver",look:H("#c08a66",["#6b3a2a","#2f5a4c","#38506e","#6a4a7a"][seed%4],{robe:["#6b3a2a","#2f5a4c","#38506e","#6a4a7a"][seed%4],hair:"#3a2410",weapon:null})}];
  const cold=cf[2]=="snow"||cf[2]=="storm"||cf[2]=="rain";
  for(const[r,col]of[[[[-12,0],[12,1],[10,10],[-11,10]],th.roof],[[[3,-11],[3,9],[-3,16],[-4,-3]],th.wall],[[[13,-1],[-13,-1],[-13,1.5],[13,1.5]],th.wood]])
   if(cf[1]!="siege")npcs.push({x:r[0][0],z:r[0][1],ang:0,name:"",role:"walker",route:r,i:1,look:H("#c08a66","#888",{torso:col,robe:col,hood:cold||cf[0]=="de"?col:null,hair:cold?null:"#2a1c10",weapon:null})});
  for(const a of npcs){a.walk=0;a.mv=false;a.swing=0;a.hurt=0;a.stuck=0;a.bias=Math.random()<.5?1:-1}}
-function quests(){$("f-quest").textContent=st.q==0?`Procure ${cf[12]}, na tenda a noroeste da praça.`:st.q==1?`Abata os inimigos (${cf[9]}): ${cf[10]-st.left} de ${cf[10]}.`:st.q==2?`${cf[11]} surgiu diante do grande marco ao norte.`:st.q==3?`Volte a ${cf[12]} e cobre a recompensa.`:`${city} está em paz. Siga viagem pelo mapa.`}
+function quests(){$("f-quest").textContent=st.q==0?`Procure ${cf[12]}, na tenda a noroeste da praça.`:st.q==1?(st.left>0?`Abata os inimigos (${cf[9]}): ${cf[10]-st.left} de ${cf[10]}.`:`Reúna Fragmentos de Essência: ${Math.min(gemGot,2)} de 2.`):st.q==2?`${cf[11]} surgiu diante do grande marco ao norte.`:st.q==3?`Volte a ${cf[12]} e cobre a recompensa.`:`${city} está em paz. Siga viagem pelo mapa.`}
 function interact(){if(!near)return;turn(near,Math.atan2(P2.x-near.x,P2.z-near.z),1);P.hp=P.maxHp;
  if(st.q==0){talk(near.name,cf[13],12);st.q=1;if(!st.left){st.q=2;spawn()}}
  else if(st.q==3){const g=80+cf[10]*10;st.q=4;P.gold+=g;talk(near.name,`${cf[14]} (+${g} de ouro)`,11);updateFarmHud()}
@@ -414,11 +442,22 @@ function interact(){if(!near)return;turn(near,Math.atan2(P2.x-near.x,P2.z-near.z
 function attack(){if(P2.swing>0)return;P2.swing=.38;setTimeout(()=>{if(!api.on)return;
  for(const r of foes){const dx=r.x-P2.x,dz=r.z-P2.z,d=Math.hypot(dx,dz)||1;if(d<1.9+(r.size-1)&&(d<1||(dx*Math.sin(P2.ang)+dz*Math.cos(P2.ang))/d>.2)){r.hp-=P.axeLv;r.hit=.14;if(!r.boss){move(r,dx/d*.4,dz/d*.4,.25)}for(let i=0;i<12;i++)blood.push({x:r.x,y:.8,z:r.z,vx:(Math.random()-.5)*4+dx,vy:Math.random()*3,vz:(Math.random()-.5)*4+dz,t:5})}}
  for(const r of foes.filter(r=>r.hp<=0)){P.iron+=r.boss?4:1;P.gold+=r.boss?40:8;if(r.boss){P.relics++;P.meat+=2;st.q=3;talk("Vitória",`${r.name} caiu (+4 Ferro, +40 Ouro, +1 Relíquia). Volte a ${cf[12]}.`)}else{P.meat++;st.left--}updateFarmHud()}
- foes=foes.filter(r=>r.hp>0);if(st.q==1&&st.left<=0){st.q=2;spawn();talk("Algo se aproxima",`${cf[11]} surge ao norte.`)}quests()},170)}
-function update(dt){clock+=dt;const k=keys;const sx=((k.d||k.arrowright)?1:0)-((k.a||k.arrowleft)?1:0),sy=((k.s||k.arrowdown)?1:0)-((k.w||k.arrowup)?1:0);
+ foes=foes.filter(r=>r.hp>0);if(st.q==1&&st.left<=0)tryBoss();quests()},170)}
+function special(){if(!P.hasSpin||P.specialCd>0||P2.swing>0)return;P2.swing=.3;P.specialCd=4;setTimeout(()=>{if(!api.on)return;
+ for(const r of foes){const d=Math.hypot(r.x-P2.x,r.z-P2.z);if(d<2.6+(r.size-1)){r.hp-=P.axeLv+1;r.hit=.14;for(let i=0;i<8;i++)blood.push({x:r.x,y:.8,z:r.z,vx:(Math.random()-.5)*4,vy:Math.random()*3,vz:(Math.random()-.5)*4,t:5})}}
+ for(const r of foes.filter(r=>r.hp<=0)){P.iron+=r.boss?4:1;P.gold+=r.boss?40:8;if(r.boss){P.relics++;P.meat+=2;st.q=3;talk("Vitória",`${r.name} caiu (+4 Ferro, +40 Ouro, +1 Relíquia). Volte a ${cf[12]}.`)}else{P.meat++;st.left--}updateFarmHud()}
+ foes=foes.filter(r=>r.hp>0);if(st.q==1&&st.left<=0)tryBoss();quests()},140)}
+function ultimate(){if(!P.hasUltimate||P.ultCd>0||P.essence<8)return;P.essence-=8;P.ultCd=16;P2.swing=.4;updateFarmHud();setTimeout(()=>{if(!api.on)return;
+ for(const r of foes){const d=Math.hypot(r.x-P2.x,r.z-P2.z);if(d<4.2){r.hp-=P.axeLv*2+4;r.hit=.2;for(let i=0;i<16;i++)blood.push({x:r.x,y:.8,z:r.z,vx:(Math.random()-.5)*6,vy:Math.random()*4,vz:(Math.random()-.5)*6,t:6})}}
+ for(const r of foes.filter(r=>r.hp<=0)){P.iron+=r.boss?4:1;P.gold+=r.boss?40:8;if(r.boss){P.relics++;P.meat+=2;st.q=3;talk("Vitória",`${r.name} caiu (+4 Ferro, +40 Ouro, +1 Relíquia). Volte a ${cf[12]}.`)}else{P.meat++;st.left--}updateFarmHud()}
+ foes=foes.filter(r=>r.hp>0);if(st.q==1&&st.left<=0)tryBoss();quests()},160)}
+function update(dt){clock+=dt;const k=keys;const sx=((k.d||k.arrowright)?1:0)-((k.a||k.arrowleft)?1:0)+Joy.vx(),sy=((k.s||k.arrowdown)?1:0)-((k.w||k.arrowup)?1:0)+Joy.vz();
  let dx=0,dz=0;if(sx||sy){P2.path=[];dx=sx*Math.cos(yaw)+sy*Math.sin(yaw);dz=-sx*Math.sin(yaw)+sy*Math.cos(yaw)}else if(P2.path.length){const[a,b]=P2.path[0];dx=a-P2.x;dz=b-P2.z;if(Math.hypot(dx,dz)<.2){P2.path.shift();dx=dz=0}}
- const l=Math.hypot(dx,dz);P2.mv=false;if(l){const v=4.6*dt;P2.mv=move(P2,dx/l*v,dz/l*v);turn(P2,Math.atan2(dx,dz),dt);P2.walk+=dt*10}
+ const l=Math.hypot(dx,dz);P2.mv=false;if(l){const v=4.6*dt*Math.min(1,l);P2.mv=move(P2,dx/l*v,dz/l*v);turn(P2,Math.atan2(dx,dz),dt);P2.walk+=dt*10}
  P2.swing=Math.max(0,P2.swing-dt);P2.hurt=Math.max(0,P2.hurt-dt);yaw+=(yawT-yaw)*Math.min(1,dt*7);
+ P.specialCd=Math.max(0,P.specialCd-dt);P.ultCd=Math.max(0,P.ultCd-dt);
+ for(const g of gems){g.t+=dt*2;if(Math.hypot(g.x-P2.x,g.z-P2.z)<1.1){P.essence++;gemGot++;updateFarmHud();talk("Fragmento",`Fragmento de Essência coletado. ✨ ${P.essence}`,2);if(st.q==1&&st.left<=0)tryBoss()}}
+ gems=gems.filter(g=>Math.hypot(g.x-P2.x,g.z-P2.z)>=1.1);
  if(gid(gc(P2.x),gc(P2.z))!=flowKey)updateFlow();
  for(const a of npcs){if(a.route){const[x,z]=a.route[a.i],d=Math.hypot(x-a.x,z-a.z);a.mv=false;if(d<.5)a.i=(a.i+1)%a.route.length;else if(Math.hypot(P2.x-a.x,P2.z-a.z)>1.3){a.mv=steerMove(a,x,z,1.5,dt,.22,npcs);if(a.mv)a.walk+=dt*6;else if(a.stuck>.3){a.i=(a.i+1)%a.route.length;a.stuck=0}}}}
  for(const r of foes){r.hit=Math.max(0,r.hit-dt);r.hurt=r.hit;r.cd-=dt;r.wait-=dt;r.swing=Math.max(0,r.swing-dt);let tx=r.hx,tz=r.hz;const d=Math.hypot(P2.x-r.x,P2.z-r.z),chase=d<(r.boss?12:8),reach=.95+(r.size-1)*.8;r.mv=false;
@@ -429,6 +468,7 @@ function update(dt){clock+=dt;const k=keys;const sx=((k.d||k.arrowright)?1:0)-((
   else{r.mv=steerMove(r,tx,tz,chase?(r.boss?2.5:2.8):1.1,dt,.25,foes);if(r.mv)r.walk+=dt*(r.kind?14:9)}}
  if(P.hp<=0){P.hp=P.maxHp;P2.x=0;P2.z=15;P2.path=[];talk(cf[12],"Você caiu, e arrastaram você até o portão. Levante-se.")}
  for(const b of blood){b.t-=dt;if(b.y>.02){b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=12*dt}else b.y=.015}blood=blood.filter(b=>b.t>0);
+ $("f-sp").hidden=!P.hasSpin;$("f-sp").disabled=P.specialCd>0;$("f-ult").hidden=!P.hasUltimate;$("f-ult").disabled=P.ultCd>0||P.essence<8;
  near=npcs.find(a=>a.role=="giver"&&Math.hypot(a.x-P2.x,a.z-P2.z)<2.6)||null;const u=$("f-use");u.hidden=!near;if(near)u.textContent=`Falar com ${near.name.split(",")[0]} (E)`;
  if(msgT>0&&(msgT-=dt)<=0)$("f-say").textContent="";
  $("f-hp").firstChild.style.width=Math.max(0,Math.min(100,P.hp/P.maxHp*100))+"%";$("f-stats").textContent=`HP ${Math.max(0,P.hp)}/${P.maxHp} · Machado Nv.${P.axeLv} · Ouro ${P.gold}`;$("f-sub").textContent=`${Tempo.txt()} · ${CLIMA[cf[1]][0]}`}
@@ -436,6 +476,7 @@ function project(x,y,z){return[(vp[0]*x+vp[4]*y+vp[8]*z+vp[12]+1)/2*fx.clientWid
 function render(){const dpr=Math.min(devicePixelRatio||1,1.6),w=glc.clientWidth,h=glc.clientHeight;
  for(const c of[glc,fx])if(c.width!=Math.round(w*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}else if(c.height!=Math.round(h*dpr))c.height=Math.round(h*dpr);
  dn=0;figure(P2,HERO);for(const a of npcs)if(Math.hypot(a.x-P2.x,a.z-P2.z)<30)figure(a,a.look);for(const e of foes)foeM(e);
+ for(const g of gems)part(T(0,0,0),BALL,g.x,.6+Math.sin(g.t)*.12,g.z,.22,.22,.22,"#7fe8ff",7,0,g.t*2,0);
  for(const b of blood)part(T(0,0,0),CUBE,b.x,b.y,b.z,.09,b.y>.02?.09:.008,.09,"#5a0c07",8);
  if(P2.path.length){const[a,b]=P2.path[P2.path.length-1];for(let k=0;k<8;k++){const t=k*.785+clock;part(T(0,0,0),BALL,a+Math.cos(t)*.4,.05,b+Math.sin(t)*.4,.09,.05,.09,"#ffd27a",7)}}
  gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf.b);gl.bufferData(gl.ARRAY_BUFFER,dyn.subarray(0,dn),gl.DYNAMIC_DRAW);
@@ -477,16 +518,17 @@ glc.addEventListener("pointerdown",e=>{if(!vp)return;const r=glc.getBoundingClie
  const o=project(P2.x,0,P2.z),a=project(P2.x+1,0,P2.z),b=project(P2.x,0,P2.z+1),ux=a[0]-o[0],uy=a[1]-o[1],vx=b[0]-o[0],vy=b[1]-o[1],det=ux*vy-uy*vx,qx=mx-o[0],qy=my-o[1];
  P2.path=path(P2.x+(qx*vy-qy*vx)/det,P2.z+(ux*qy-uy*qx)/det)});
 glc.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(4.5,Math.min(11,zoom*(e.deltaY<0?.9:1.1)))},{passive:false});
-addEventListener("keydown",e=>{if(!api.on)return;const k=e.key.toLowerCase();if(k==" "){e.preventDefault();if(!e.repeat)attack()}else if(k=="e")interact();else if(k=="h")eatMeat();else if(k=="f")craftNext();else if(k=="q")yawT+=Math.PI/2;else if(k=="t")Tempo.off+=3;else if(k=="escape")api.exit()});
-$("f-atk").onclick=attack;$("f-heal").onclick=()=>eatMeat();$("f-craft").onclick=()=>craftNext();$("f-use").onclick=interact;$("f-rl").onclick=()=>yawT+=Math.PI/2;$("f-time").onclick=()=>Tempo.off+=3;
+addEventListener("keydown",e=>{if(!api.on)return;const k=e.key.toLowerCase();if(k==" "){e.preventDefault();if(!e.repeat)attack()}else if(k=="e")interact();else if(k=="h")eatMeat();else if(k=="f")craftNext();else if(k=="r"){if(!e.repeat)special()}else if(k=="g"){if(!e.repeat)ultimate()}else if(k=="q")yawT+=Math.PI/2;else if(k=="t")Tempo.off+=3;else if(k=="escape")api.exit()});
+$("f-atk").onclick=attack;$("f-sp").onclick=special;$("f-ult").onclick=ultimate;$("f-heal").onclick=()=>eatMeat();$("f-craft").onclick=()=>craftNext();$("f-use").onclick=interact;$("f-rl").onclick=()=>yawT+=Math.PI/2;$("f-time").onclick=()=>Tempo.off+=3;
 document.querySelectorAll("#fase button").forEach(b=>b.addEventListener("click",()=>b.blur()));
 let last=0;function loop(t){if(!api.on)return;const dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}
 let built="";
 api.enter=(name)=>{$("fase").hidden=false;if(!gl&&!init()){$("fase").hidden=true;say("Este aparelho não abre a fase 3D (sem WebGL 2).",5);return}
  for(const k in keys)keys[k]=0;
  if(built!=name){built=name;city=name;cf=C[name];const p=PAL[cf[0]];th={wall:p[0],plaster:p[1],roof:p[2],wood:p[3],stone:p[4],ground:p[5],dirt:p[6]};build();st=state[name]||(state[name]={q:0,left:cf[10]});people();spawn();blood=[]}
+ gemGot=0;spawnGems();
  Object.assign(P2,{x:0,z:15.5,ang:Math.PI,path:[],swing:0});$("f-name").textContent=name;quests();updateFarmHud();
- talk(name,CLIMA[cf[1]][0]+". Procure "+cf[12]+", a noroeste da praça.",6);api.on=true;last=performance.now();requestAnimationFrame(loop)};
+ talk(name,CLIMA[cf[1]][0]+". Procure "+cf[12]+", a noroeste da praça.",6);api.on=true;Joy.show(true);last=performance.now();requestAnimationFrame(loop)};
 api.exit=()=>{api.on=false;$("fase").hidden=true;for(const k in keys)keys[k]=0;updateFarmHud()};
 api.say=talk;
 $("f-out").onclick=api.exit;
@@ -589,15 +631,17 @@ const cv=document.getElementById("world"),ctx=cv.getContext("2d"),$=id=>document
 let vw,vh,dpr,zoom=1;
 function resize(){dpr=Math.min(devicePixelRatio||1,2);vw=cv.clientWidth;vh=cv.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;if(innerWidth<600&&zoom==1)zoom=.8}
 addEventListener("resize",resize);
-const P={x:59.5,y:70.5,hp:100,maxHp:100,axeLv:1,meat:0,pelts:0,iron:0,gold:0,relics:0,upIdx:0,path:[],dir:1,back:false,walk:0,swing:0,hurt:0};
+const P={x:59.5,y:70.5,hp:100,maxHp:100,axeLv:1,meat:0,pelts:0,iron:0,gold:0,relics:0,essence:0,hasSpin:false,hasUltimate:false,specialCd:0,ultCd:0,upIdx:0,path:[],dir:1,back:false,walk:0,swing:0,hurt:0};
 const UPGRADES=[
  {name:"Machado Nv.2 (+dano)",pelts:3,iron:2,gold:40,apply:()=>{P.axeLv=2}},
  {name:"Cota de Aço (+30 HP)",pelts:5,iron:4,gold:80,apply:()=>{P.maxHp+=30;P.hp=P.maxHp}},
  {name:"Machado Nv.3 (+dano)",pelts:7,iron:6,gold:130,apply:()=>{P.axeLv=3}},
  {name:"Armadura Real (+40 HP)",pelts:10,iron:9,gold:200,apply:()=>{P.maxHp+=40;P.hp=P.maxHp}},
- {name:"Machado Estígio Nv.4",pelts:14,iron:12,gold:300,apply:()=>{P.axeLv=4}}
+ {name:"Machado Estígio Nv.4",pelts:14,iron:12,gold:300,apply:()=>{P.axeLv=4}},
+ {name:"Golpe Giratório (Especial — R)",pelts:0,iron:3,ess:10,gold:30,apply:()=>{P.hasSpin=true}},
+ {name:"Fúria de Crom (Ultimate — G)",pelts:0,iron:6,ess:22,gold:70,apply:()=>{P.hasUltimate=true}}
 ];
-function canCraft(u){return u&&P.pelts>=u.pelts&&P.iron>=u.iron&&P.gold>=u.gold}
+function canCraft(u){return u&&P.pelts>=u.pelts&&P.iron>=u.iron&&P.gold>=u.gold&&P.essence>=(u.ess||0)}
 function notify(name,text){if(Fase.on)Fase.say(name,text,4);else say(`${name}: ${text}`,4)}
 function eatMeat(){
  if(P.meat<=0){notify("Mochila","Sem carne. Abata feras no mapa ou inimigos nas cidades.");return}
@@ -606,18 +650,29 @@ function eatMeat(){
 }
 function craftNext(){
  const u=UPGRADES[P.upIdx];if(!u)return;
- if(!canCraft(u)){notify("Forja",`Falta farmar p/ ${u.name}: Peles ${P.pelts}/${u.pelts}, Ferro ${P.iron}/${u.iron}, Ouro ${P.gold}/${u.gold}.`);return}
- P.pelts-=u.pelts;P.iron-=u.iron;P.gold-=u.gold;u.apply();P.upIdx++;
+ if(!canCraft(u)){notify("Forja",`Falta farmar p/ ${u.name}: ${[u.pelts?`Peles ${P.pelts}/${u.pelts}`:"",u.iron?`Ferro ${P.iron}/${u.iron}`:"",u.ess?`Essência ${P.essence}/${u.ess}`:"",u.gold?`Ouro ${P.gold}/${u.gold}`:""].filter(Boolean).join(", ")}.`);return}
+ P.pelts-=u.pelts;P.iron-=u.iron;P.gold-=u.gold;P.essence-=(u.ess||0);u.apply();P.upIdx++;
  notify("Forja",`${u.name} forjado!`);updateFarmHud();
 }
 function updateFarmHud(){
  const u=UPGRADES[P.upIdx],ready=canCraft(u);
- const goal=u?`<span class="goal">Farmar p/ <b>${u.name}</b>: Peles ${P.pelts}/${u.pelts} · Ferro ${P.iron}/${u.iron} · Ouro ${P.gold}/${u.gold}</span>`:`<span class="goal"><b>Equipamento Lendário Completo!</b></span>`;
- const html=`<span><b>Itens:</b> 🥩 ${P.meat} · 🐾 Peles ${P.pelts} · ⚒️ Ferro ${P.iron} · 🪙 Ouro ${P.gold} · 🏆 ${P.relics}/21</span>${goal}`;
+ const parts=u?[u.pelts?`Peles ${P.pelts}/${u.pelts}`:"",u.iron?`Ferro ${P.iron}/${u.iron}`:"",u.ess?`Essência ${P.essence}/${u.ess}`:"",u.gold?`Ouro ${P.gold}/${u.gold}`:""].filter(Boolean).join(" · "):"";
+ const goal=u?`<span class="goal">Farmar p/ <b>${u.name}</b>: ${parts}</span>`:`<span class="goal"><b>Equipamento Lendário Completo!</b></span>`;
+ const html=`<span><b>Itens:</b> 🥩 ${P.meat} · 🐾 Peles ${P.pelts} · ⚒️ Ferro ${P.iron} · ✨ ${P.essence} · 🪙 Ouro ${P.gold} · 🏆 ${P.relics}/21</span>${goal}`;
  $("farm-hud").innerHTML=html;$("f-farm").innerHTML=html;
  for(const id of["healbtn","f-heal"]){$(id).disabled=P.meat<=0||P.hp>=P.maxHp;$(id).textContent=`Comer (${P.meat}) [H]`}
  for(const id of["craftbtn","f-craft"]){const b=$(id);b.hidden=!u;b.disabled=!ready;if(u)b.textContent=ready?`Forjar ${u.name.split(" (")[0]} (F)`:`Forjar (F)`}
+ for(const id of["spbtn","f-sp"]){const b=$(id);b.hidden=!P.hasSpin;b.disabled=P.specialCd>0}
+ for(const id of["ultbtn","f-ult"]){const b=$(id);b.hidden=!P.hasUltimate;b.disabled=P.ultCd>0||P.essence<8}
 }
+function special(){if(!P.hasSpin||P.specialCd>0||P.swing>0||!$("atlas").hidden)return;P.swing=.3;P.specialCd=4;
+ for(const b of beasts)if(Math.hypot(b.x-P.x,b.y-P.y)<2.6){b.hp-=22;b.hit=.15;for(let i=0;i<7;i++)blood.push({x:b.x,y:b.y,vx:(rnd()-.5)*2.4,vy:(rnd()-.5)*2.4,z:14,vz:rnd()*50,t:1.6})}
+ for(const b of beasts)if(b.hp<=0){const pelts=b.k=="lobo"||b.k=="hiena"?2:1,meat=b.k=="javali"?2:1;drops.push({x:b.x,y:b.y,pelts,meat});say(`Fera abatida! Recolha +${meat} Carne e +${pelts} Pele(s).`,2.5)}
+ for(let i=beasts.length-1;i>=0;i--)if(beasts[i].hp<=0)beasts.splice(i,1);updateFarmHud()}
+function ultimate(){if(!P.hasUltimate||P.ultCd>0||P.essence<8||!$("atlas").hidden)return;P.essence-=8;P.ultCd=16;P.swing=.4;
+ for(const b of beasts)if(Math.hypot(b.x-P.x,b.y-P.y)<4.2){b.hp-=60;b.hit=.2;for(let i=0;i<14;i++)blood.push({x:b.x,y:b.y,vx:(rnd()-.5)*3,vy:(rnd()-.5)*3,z:14,vz:rnd()*60,t:1.8})}
+ for(const b of beasts)if(b.hp<=0){const pelts=b.k=="lobo"||b.k=="hiena"?2:1,meat=b.k=="javali"?2:1;drops.push({x:b.x,y:b.y,pelts,meat});say(`Fera abatida! Recolha +${meat} Carne e +${pelts} Pele(s).`,2.5)}
+ for(let i=beasts.length-1;i>=0;i--)if(beasts[i].hp<=0)beasts.splice(i,1);updateFarmHud()}
 const beasts=[];const KIND={lobo:["#6f6a66",2.9,30,9],javali:["#5a4030",2.4,45,11],hiena:["#a98a55",3.1,30,9],serpente:["#4c6b2c",2,55,15]};
 function spawn(){const a=rnd()*6.28,r=11+rnd()*9,x=P.x+Math.cos(a)*r|0,y=P.y+Math.sin(a)*r|0;if(solid(x,y)||CITIES.some(c=>Math.hypot(c[1]-x,c[2]-y)<9))return;
  const b=bio(idx(x,y)),k=b=="desert"?(rnd()<.5?"serpente":"hiena"):b=="savanna"||b=="steppe"?"hiena":b=="plain"||b=="hills"?(rnd()<.6?"javali":"lobo"):b=="jungle"?(rnd()<.5?"serpente":"javali"):"lobo";
@@ -649,7 +704,7 @@ function steerBeast(b,tx,ty,spd,dt){
  b.t+=dt*10;b.dir=Math.cos(base)-Math.sin(base)>0?1:-1;b.stuck=0;return true
 }
 const keys={};
-addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(Fase.on){keys[k]=1;if(k.startsWith("arrow"))e.preventDefault();return}if(k==" "){e.preventDefault();if(!e.repeat)attack()}else if(k=="h")eatMeat();else if(k=="f")craftNext();else if(k=="m")toggle($("atlas").hidden);else if(k=="t")Tempo.off+=3;else if(k=="escape")toggle(false);else{keys[k]=1;if(k.startsWith("arrow"))e.preventDefault()}});
+addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(Fase.on){keys[k]=1;if(k.startsWith("arrow"))e.preventDefault();return}if(k==" "){e.preventDefault();if(!e.repeat)attack()}else if(k=="h")eatMeat();else if(k=="f")craftNext();else if(k=="r"){if(!e.repeat)special()}else if(k=="g"){if(!e.repeat)ultimate()}else if(k=="m")toggle($("atlas").hidden);else if(k=="t")Tempo.off+=3;else if(k=="escape")toggle(false);else{keys[k]=1;if(k.startsWith("arrow"))e.preventDefault()}});
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=0);addEventListener("blur",()=>{for(const k in keys)keys[k]=0});
 const iso=(x,y)=>[(x-y)*TW/2,(x+y)*TH/2];
 let target=null;
@@ -663,17 +718,17 @@ function attack(){if(P.swing>0||!$("atlas").hidden)return;P.swing=.35;
  for(const b of beasts)if(Math.hypot(b.x-P.x,b.y-P.y)<1.9){b.hp-=dmg;b.hit=.15;b.dir=b.x-b.y>P.x-P.y?-1:1;P.dir=-b.dir;for(let i=0;i<7;i++)blood.push({x:b.x,y:b.y,vx:(rnd()-.5)*2.4,vy:(rnd()-.5)*2.4,z:14,vz:rnd()*50,t:1.6});
   if(b.hp<=0){const pelts=b.k=="lobo"||b.k=="hiena"?2:1,meat=b.k=="javali"?2:1;drops.push({x:b.x,y:b.y,pelts,meat});say(`Fera abatida! Recolha +${meat} Carne e +${pelts} Pele(s).`,2.5)}}
  for(let i=beasts.length-1;i>=0;i--)if(beasts[i].hp<=0)beasts.splice(i,1)}
-$("atk").onclick=attack;$("healbtn").onclick=eatMeat;$("craftbtn").onclick=craftNext;$("timebtn").onclick=()=>Tempo.off+=3;
+$("atk").onclick=attack;$("spbtn").onclick=special;$("ultbtn").onclick=ultimate;$("healbtn").onclick=eatMeat;$("craftbtn").onclick=craftNext;$("timebtn").onclick=()=>Tempo.off+=3;
 
 function move(o,dx,dy){if(!solid(Math.floor(o.x+dx),Math.floor(o.y)))o.x+=dx;if(!solid(Math.floor(o.x),Math.floor(o.y+dy)))o.y+=dy}
 let lastCity=null,spawnT=0,hudT=0;
 function update(dt){
  let dx=0,dy=0;const U=keys.w||keys.arrowup,D=keys.s||keys.arrowdown,L=keys.a||keys.arrowleft,R=keys.d||keys.arrowright;
- const sx=(R?1:0)-(L?1:0),sy=(D?1:0)-(U?1:0);
+ const sx=(R?1:0)-(L?1:0)+Joy.vx(),sy=(D?1:0)-(U?1:0)+Joy.vz(),mag=Math.min(1,Math.hypot(sx,sy));
  if(sx||sy){P.path=[];target=null;dx=sx+sy*2;dy=sy*2-sx}else if(P.path.length){const[a,b]=P.path[0];dx=a-P.x;dy=b-P.y;if(Math.hypot(dx,dy)<.12){P.path.shift();if(!P.path.length)target=null;dx=dy=0}}
  const i=idx(P.x|0,P.y|0),sp=(road[i]?6.5:river[i]?2.4:5)*dt,l=Math.hypot(dx,dy);
- if(l){const step=P.path.length?Math.min(sp,l):sp;move(P,dx/l*step,dy/l*step);P.walk+=dt*11;const h=dx-dy,v=dx+dy;if(Math.abs(h)>.2)P.dir=h>0?1:-1;if(Math.abs(v)>.2)P.back=v<0}else P.walk=0;
- P.swing=Math.max(0,P.swing-dt);P.hurt=Math.max(0,P.hurt-dt);
+ if(l){const step=P.path.length?Math.min(sp,l):sp*mag;move(P,dx/l*step,dy/l*step);P.walk+=dt*11;const h=dx-dy,v=dx+dy;if(Math.abs(h)>.2)P.dir=h>0?1:-1;if(Math.abs(v)>.2)P.back=v<0}else P.walk=0;
+ P.swing=Math.max(0,P.swing-dt);P.hurt=Math.max(0,P.hurt-dt);P.specialCd=Math.max(0,P.specialCd-dt);P.ultCd=Math.max(0,P.ultCd-dt);
  spawnT-=dt;if(spawnT<0){spawnT=1;if(beasts.length<9)spawn()}
  for(let j=beasts.length-1;j>=0;j--){const b=beasts[j],[,spd,,dmg]=KIND[b.k],d=Math.hypot(P.x-b.x,P.y-b.y);b.cd-=dt;b.hit=Math.max(0,b.hit-dt);b.repath=(b.repath||0)-dt;b.wait=(b.wait||0)-dt;
   if(d>30){beasts.splice(j,1);continue}
@@ -789,7 +844,7 @@ function drawAtlas(){const g=atlas.getContext("2d");
 const big=$("big"),mini=$("mini");big.width=W*S;big.height=H*S;mini.width=440;mini.height=340;
 const pin=(g,x,y,r)=>{g.fillStyle="#c5170c";g.strokeStyle="#fff";g.lineWidth=r/3;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke()};
 function drawMini(){const g=mini.getContext("2d");g.drawImage(atlas,0,0,440,340);pin(g,P.x*2,P.y*2,7);if(!$("atlas").hidden){const b=big.getContext("2d");b.drawImage(atlas,0,0);pin(b,P.x*S,P.y*S,7)}}
-function toggle(on){$("atlas").hidden=!on;for(const k in keys)keys[k]=0;if(on)drawMini()}
+function toggle(on){$("atlas").hidden=!on;for(const k in keys)keys[k]=0;Joy.show(!on);if(on)drawMini()}
 $("mapbtn").onclick=e=>{e.target.blur();toggle(true)};mini.onclick=()=>toggle(true);$("close").onclick=()=>toggle(false);
 big.onclick=e=>{const r=big.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);
  let best=null,bd=1e9;for(let v=-4;v<=4;v++)for(let u=-4;u<=4;u++)if(!solid(x+u,y+v)&&Math.hypot(u,v)<bd){bd=Math.hypot(u,v);best=[x+u,y+v]}
