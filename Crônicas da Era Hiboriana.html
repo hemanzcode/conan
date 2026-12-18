@@ -30,6 +30,10 @@ button:hover{background:#ecd9ac}button:focus-visible{outline:3px solid #fff}butt
 #msg{max-width:min(620px,100%);background:#120c08dd;border:2px solid var(--edge);padding:7px 14px;text-align:center;font:italic 17px "IM Fell English",Georgia,serif;line-height:1.3;text-shadow:0 1px 3px #000;pointer-events:none;color:#f4e3bd;box-sizing:border-box}
 #msg:empty{display:none}
 #atlas{position:absolute;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;box-sizing:border-box;z-index:8}
+#ending{position:absolute;inset:0;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;z-index:30;text-align:center}
+#ending h1{font-family:"IM Fell English SC",Georgia,serif;color:#e0a24a;font-size:clamp(26px,6vw,42px);margin:0;text-shadow:0 2px 8px #000}
+#ending p{max-width:560px;color:#f0dfb4;font-size:17px;line-height:1.5;margin:0}
+#ending[hidden]{display:none}
 #atlas canvas{max-width:100%;max-height:calc(100% - 60px);cursor:pointer;border:3px solid var(--edge);min-height:0}
 #atlas[hidden]{display:none}
 #atlas p{margin:0;text-align:center}
@@ -55,6 +59,7 @@ button:hover{background:#ecd9ac}button:focus-visible{outline:3px solid #fff}butt
 </div>
 <div id="joy"><i></i></div>
 <div id="atlas" hidden><p>Toque em qualquer ponto em terra para viajar até lá.</p><canvas id="big"></canvas><button id="close">Fechar mapa (Esc)</button></div>
+<div id="ending" hidden><h1>Crônicas da Era Hiboriana</h1><p id="ending-txt"></p><button id="ending-close">Continuar viagem</button></div>
 <div id="fase" hidden>
 <canvas id="gl" aria-label="Fase da cidade"></canvas><canvas id="fx"></canvas><div id="vig"></div>
 <div id="f-top">
@@ -243,7 +248,7 @@ Sukhmet:["bk","jungle","fireflies","Tarde úmida na selva","log","palisade","ido
 Aghrapur:["tu","clear","none","Manhã clara","dome","stone","minaret","cypress",1,"guarda corrompido",7,"O Vizir Negro","Jelal, espião do rei","Um vizir comprou a guarda de Turan. O rei Yezdigerd paga por cabeças, e prefere que eu não diga isso alto.","Turan agradece sem testemunhas."],
 Ayodhya:["ve","monsoon","rain","Chuva de monção","dome","stone","stupa","jungle",0,"adorador de Yama",7,"O Vidente Negro","Devi Jasmina","Magos do monte Yimsha enviam adoradores contra o palácio. Um deles carrega a voz dos mestres.","Vendhya não se ajoelha. Aceite o ouro e a gratidão da Devi."],
 Paikang:["kh","mist","petals","Manhã de névoa","pagoda","stone","pagoda","cherry",0,"demônio de jade",6,"O Senhor da Cabeça de Fera","Sábio Feng","Demônios de jade acordaram sob o pagode. Fere-os aço comum, se a mão não tremer.","O sino pode voltar a tocar."]};
-let data,n=0,cf,th,sky,solids=[],lights=[],fires=[],npcs=[],foes=[],gems=[],gemGot=0,city="",props,frameN=0;
+let data,n=0,cf,th,sky,solids=[],lights=[],fires=[],npcs=[],foes=[],gems=[],gemGot=0,city="",props,frameN=0,clue=null;
 const add=(mesh,x,y,z,sx,sy,sz,col,mat=0,ry=0,rx=0,rz=0)=>{n=emit(data,n,mesh,T(x,y,z,ry,rx,rz),sx,sy,sz,typeof col=="string"?rgb(col):col,mat)};
 const block=(x,z,w,d)=>solids.push([x-w/2,z-d/2,x+w/2,z+d/2]);
 const light=(x,y,z,r,col,fl=1)=>lights.push({x,y,z,r,col,fl,ph:Math.random()*9});
@@ -423,11 +428,16 @@ function path(tx,tz){const s=gid(gc(P2.x),gc(P2.z)),gx=gc(tx),gz=gc(tz);if(solid
  for(let h=0;h<q.length&&prev[goal]<0;h++){const x=q[h]%GN,z=q[h]/GN|0;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const a=x+u,b=z+v;if(a<0||b<0||a>=GN||b>=GN||prev[gid(a,b)]>=0||solid(gw(a),gw(b))||u&&v&&(solid(gw(x+u),gw(z))||solid(gw(x),gw(z+v))))continue;prev[gid(a,b)]=q[h];q.push(gid(a,b))}}
  if(prev[goal]<0)return[];const out=[];for(let k=goal;k!=s;k=prev[k])out.push([gw(k%GN),gw(k/GN|0)]);return out.reverse()}
 function talk(name,text,t=7){$("f-say").innerHTML="";const b=document.createElement("b");b.textContent=name;$("f-say").append(b,text);msgT=t}
+function showEnding(){$("ending-txt").textContent=`Thoth-Amon, feiticeiro de Set, movia os chefes de 21 cidades como peões de um só tabuleiro. Você seguiu o selo estígio de cidade em cidade até Khemi, sob a pirâmide, e o derrubou. ${P.relics} relíquia${P.relics==1?"":"s"} recuperada${P.relics==1?"":"s"}, ${P.gold} moedas de ouro, um machado forjado no caminho. A Era Hiboriana continua — mas essa conspiração, não.`;$("ending").hidden=false}
+$("ending-close").onclick=()=>{$("ending").hidden=true};
 const state={};let st;
+const CITY_NAMES=Object.keys(C);
+function citiesDone(exclude){return CITY_NAMES.filter(n=>n!=exclude&&state[n]&&state[n].q>=4).length}
+function finaleReady(){return city=="Khemi"&&citiesDone("Khemi")>=CITY_NAMES.length-1}
 function freeSpot(cx,cz,rad){for(let t=0;t<200;t++){const x=cx+(Math.random()-.5)*rad,z=cz+(Math.random()-.5)*rad;if(!solid(x,z,.6))return[x,z]}return[0,6]}
 function makeFoe(kind,boss,x,z){const b=BEAST[kind];return{x,z,hx:x,hz:z,ang:0,walk:0,swing:0,hurt:0,mv:false,hit:0,cd:1,wait:0,stuck:0,bias:Math.random()<.5?1:-1,boss,name:boss?cf[11]:kind,kind:b,look:b?null:LOOK[kind],size:boss?1.75:1,hp:boss?16:3,max:boss?16:3}}
 function spawn(){foes=[];if(st.q<2){const zones=[[-13,2],[12,1],[13,-11],[-13,-11]],zn=zones[seed%4];for(let k=0;k<st.left;k++){const zz=k%3==2?zones[(seed+1)%4]:zn,[x,z]=freeSpot(zz[0],zz[1],9);foes.push(makeFoe(cf[9],false,x,z))}}
- else if(st.q==2){const[x,z]=freeSpot(0,-11,5);foes.push(makeFoe(BOSSB[cf[11]]||cf[9],true,x,z))}}
+ else if(st.q==2){const[x,z]=freeSpot(0,-11,5);const b=makeFoe(BOSSB[cf[11]]||cf[9],true,x,z);if(st.finale){b.hp=b.max=34;b.size=2.3;b.name="Thoth-Amon, por trás de "+cf[11]}foes.push(b)}}
 function spawnGems(){gems=[];const cnt=3+(seed%2);for(let i=0;i<cnt;i++){const[x,z]=freeSpot((Math.random()-.5)*22,(Math.random()-.5)*22,18);gems.push({x,z,t:Math.random()*6.28})}}
 function tryBoss(){if(st.q!=1||st.left>0)return;if(gemGot<2){if(!st.toldGem){st.toldGem=true;talk(cf[12],"Reúna ao menos 2 Fragmentos de Essência espalhados pela cidade antes de enfrentar o chefe.",8)}return}st.q=2;spawn();talk("Algo se aproxima",`${cf[11]} surge ao norte.`)}
 function people(){npcs=[{x:-7,z:-6.4,ang:.3,name:cf[12],role:"giver",look:H("#c08a66",["#6b3a2a","#2f5a4c","#38506e","#6a4a7a"][seed%4],{robe:["#6b3a2a","#2f5a4c","#38506e","#6a4a7a"][seed%4],hair:"#3a2410",weapon:null})}];
@@ -435,10 +445,17 @@ function people(){npcs=[{x:-7,z:-6.4,ang:.3,name:cf[12],role:"giver",look:H("#c0
  for(const[r,col]of[[[[-12,0],[12,1],[10,10],[-11,10]],th.roof],[[[3,-11],[3,9],[-3,16],[-4,-3]],th.wall],[[[13,-1],[-13,-1],[-13,1.5],[13,1.5]],th.wood]])
   if(cf[1]!="siege")npcs.push({x:r[0][0],z:r[0][1],ang:0,name:"",role:"walker",route:r,i:1,look:H("#c08a66","#888",{torso:col,robe:col,hood:cold||cf[0]=="de"?col:null,hair:cold?null:"#2a1c10",weapon:null})});
  for(const a of npcs){a.walk=0;a.mv=false;a.swing=0;a.hurt=0;a.stuck=0;a.bias=Math.random()<.5?1:-1}}
-function quests(){$("f-quest").textContent=st.q==0?`Procure ${cf[12]}, na tenda a noroeste da praça.`:st.q==1?(st.left>0?`Abata os inimigos (${cf[9]}): ${cf[10]-st.left} de ${cf[10]}.`:`Reúna Fragmentos de Essência: ${Math.min(gemGot,2)} de 2.`):st.q==2?`${cf[11]} surgiu diante do grande marco ao norte.`:st.q==3?`Volte a ${cf[12]} e cobre a recompensa.`:`${city} está em paz. Siga viagem pelo mapa.`}
+function quests(){$("f-quest").textContent=
+ st.q==0?(city=="Khemi"&&citiesDone("Khemi")<CITY_NAMES.length-1?`Khemi guarda o segredo final. Resolva as outras ${CITY_NAMES.length-1} cidades primeiro (${citiesDone("Khemi")}/${CITY_NAMES.length-1}).`:clue?`Investigue o sinal estranho perto de ${city}.`:`Procure ${cf[12]}, na tenda a noroeste da praça.`)
+ :st.q==1?(st.left>0?`Abata os inimigos (${cf[9]}): ${cf[10]-st.left} de ${cf[10]}.`:`Reúna Fragmentos de Essência: ${Math.min(gemGot,2)} de 2.`)
+ :st.q==2?`${cf[11]} surgiu diante do grande marco ao norte.`
+ :st.q==3?`Volte a ${cf[12]} e cobre a recompensa.`
+ :`${city} está em paz. Siga viagem pelo mapa.`}
 function interact(){if(!near)return;turn(near,Math.atan2(P2.x-near.x,P2.z-near.z),1);P.hp=P.maxHp;
- if(st.q==0){talk(near.name,cf[13],12);st.q=1;if(!st.left){st.q=2;spawn()}}
- else if(st.q==3){const g=80+cf[10]*10;st.q=4;P.gold+=g;talk(near.name,`${cf[14]} (+${g} de ouro)`,11);updateFarmHud()}
+ if(st.q==0&&city=="Khemi"&&citiesDone("Khemi")<CITY_NAMES.length-1){talk(near.name,`Khemi espera. O que se esconde sob a pirâmide só se revela quando as outras ${CITY_NAMES.length-1} cidades estiverem em paz. Você resolveu ${citiesDone("Khemi")} até agora.`,10)}
+ else if(st.q==0&&!clue){st.finale=finaleReady();talk(near.name,cf[13]+(st.finale?" E há algo mais: em cada cidade que você salvou, a mesma marca aparecia depois — um selo estígio. Alguém moveu todas as peças. Procure o sinal aqui, perto da praça, antes de lutar.":" Antes de desembainhar o machado, procure um sinal estranho que apareceu perto daqui."),13);const[x,z]=freeSpot((Math.random()-.5)*16,(Math.random()-.5)*16,15);clue={x,z}}
+ else if(st.q==0&&clue){talk(near.name,"Ainda não voltou com notícias. Procure o sinal.")}
+ else if(st.q==3){const g=80+cf[10]*10;st.q=4;P.gold+=g;const fin=st.finale&&city=="Khemi";talk(near.name,fin?`A Filha de Set era só uma máscara. Sob ela, Thoth-Amon caiu (+${g} de ouro). Hyboria respira — por ora.`:`${cf[14]} (+${g} de ouro)`,fin?16:11);updateFarmHud();if(fin)showEnding()}
  else talk(near.name,st.q==4?cf[14]:"Ainda não terminou. Que seu braço não canse.");quests()}
 function attack(){if(P2.swing>0)return;P2.swing=.38;setTimeout(()=>{if(!api.on)return;
  for(const r of foes){const dx=r.x-P2.x,dz=r.z-P2.z,d=Math.hypot(dx,dz)||1;if(d<1.9+(r.size-1)&&(d<1||(dx*Math.sin(P2.ang)+dz*Math.cos(P2.ang))/d>.2)){r.hp-=P.axeLv;r.hit=.14;if(!r.boss){move(r,dx/d*.4,dz/d*.4,.25)}for(let i=0;i<12;i++)blood.push({x:r.x,y:.8,z:r.z,vx:(Math.random()-.5)*4+dx,vy:Math.random()*3,vz:(Math.random()-.5)*4+dz,t:5})}}
@@ -459,6 +476,7 @@ function update(dt){clock+=dt;const k=keys;const sx=((k.d||k.arrowright)?1:0)-((
  P.specialCd=Math.max(0,P.specialCd-dt);P.ultCd=Math.max(0,P.ultCd-dt);
  for(const g of gems){g.t+=dt*2;if(Math.hypot(g.x-P2.x,g.z-P2.z)<1.1){P.essence++;gemGot++;updateFarmHud();talk("Fragmento",`Fragmento de Essência coletado. ✨ ${P.essence}`,2);if(st.q==1&&st.left<=0)tryBoss()}}
  gems=gems.filter(g=>Math.hypot(g.x-P2.x,g.z-P2.z)>=1.1);
+ if(clue){clue.t=(clue.t||0)+dt;if(Math.hypot(clue.x-P2.x,clue.z-P2.z)<1.3){clue=null;st.q=1;spawn();if(!st.left){st.q=2;spawn()}talk("Marca de Set",st.finale?"O selo é o mesmo em toda Hyboria. Thoth-Amon está aqui, escondido atrás de quem a cidade teme.":`Um selo estígio, gravado há pouco. Algo — ou alguém — move as sombras desta cidade. Rastros de ${cf[9]} por toda parte: ${cf[10]} ao todo.`,9);quests()}}
  if(gid(gc(P2.x),gc(P2.z))!=flowKey)updateFlow();
  for(const a of npcs){if(a.route){const[x,z]=a.route[a.i],d=Math.hypot(x-a.x,z-a.z);a.mv=false;if(d<.5)a.i=(a.i+1)%a.route.length;else if(Math.hypot(P2.x-a.x,P2.z-a.z)>1.3){a.mv=steerMove(a,x,z,1.5,dt,.22,npcs);if(a.mv)a.walk+=dt*6;else if(a.stuck>.3){a.i=(a.i+1)%a.route.length;a.stuck=0}}}}
  for(const r of foes){r.hit=Math.max(0,r.hit-dt);r.hurt=r.hit;r.cd-=dt;r.wait-=dt;r.swing=Math.max(0,r.swing-dt);let tx=r.hx,tz=r.hz;const d=Math.hypot(P2.x-r.x,P2.z-r.z),chase=d<(r.boss?12:8),reach=.95+(r.size-1)*.8;r.mv=false;
@@ -478,6 +496,7 @@ function render(){const dpr=Math.min(devicePixelRatio||1,MOBILE?1.1:1.6),w=glc.c
  for(const c of[glc,fx])if(c.width!=Math.round(w*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}else if(c.height!=Math.round(h*dpr))c.height=Math.round(h*dpr);
  dn=0;figure(P2,HERO);for(const a of npcs)if(Math.hypot(a.x-P2.x,a.z-P2.z)<30)figure(a,a.look);for(const e of foes)foeM(e);
  for(const g of gems)part(T(0,0,0),BALL,g.x,.6+Math.sin(g.t)*.12,g.z,.22,.22,.22,"#7fe8ff",7,0,g.t*2,0);
+ if(clue)part(T(0,0,0),BALL,clue.x,.5+Math.sin((clue.t||0)*2.4)*.15,clue.z,.3,.3,.3,"#b23bf2",7,0,(clue.t||0)*1.4,0);
  for(const b of blood)part(T(0,0,0),CUBE,b.x,b.y,b.z,.09,b.y>.02?.09:.008,.09,"#5a0c07",8);
  if(P2.path.length){const[a,b]=P2.path[P2.path.length-1];for(let k=0;k<8;k++){const t=k*.785+clock;part(T(0,0,0),BALL,a+Math.cos(t)*.4,.05,b+Math.sin(t)*.4,.09,.05,.09,"#ffd27a",7)}}
  gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf.b);gl.bufferData(gl.ARRAY_BUFFER,dyn.subarray(0,dn),gl.DYNAMIC_DRAW);
@@ -527,7 +546,7 @@ let built="";
 api.enter=(name)=>{$("fase").hidden=false;if(!gl&&!init()){$("fase").hidden=true;say("Este aparelho não abre a fase 3D (sem WebGL 2).",5);return}
  for(const k in keys)keys[k]=0;
  if(built!=name){built=name;city=name;cf=C[name];const p=PAL[cf[0]];th={wall:p[0],plaster:p[1],roof:p[2],wood:p[3],stone:p[4],ground:p[5],dirt:p[6]};build();st=state[name]||(state[name]={q:0,left:cf[10]});people();spawn();blood=[]}
- gemGot=0;spawnGems();
+ gemGot=0;spawnGems();clue=null;
  Object.assign(P2,{x:0,z:15.5,ang:Math.PI,path:[],swing:0});$("f-name").textContent=name;quests();updateFarmHud();
  talk(name,CLIMA[cf[1]][0]+". Procure "+cf[12]+", a noroeste da praça.",6);api.on=true;Joy.show(true);last=performance.now();requestAnimationFrame(loop)};
 api.exit=()=>{api.on=false;$("fase").hidden=true;for(const k in keys)keys[k]=0;updateFarmHud()};
