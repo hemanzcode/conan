@@ -26,3 +26,9 @@ Jogo de aventura isométrico na Era Hiboriana de Conan, de Robert E. Howard. Via
 ## Fragmentos de Essência
 
 Cada visita a uma cidade espalha Fragmentos de Essência (cristais brilhantes) pelo cenário. Colete-os para farmar o Golpe Giratório (especial, dano em área) e a Fúria de Crom (ultimate, dano maior mas consome 8 de Essência por uso). Antes do chefe de cada cidade aparecer, é preciso abater os inimigos normais e reunir ao menos 2 Fragmentos de Essência naquela visita.
+
+## A campanha
+
+Por trás dos 21 chefes locais há uma só mão: Thoth-Amon, feiticeiro de Set. Em cada cidade, falar com o aliado não solta os inimigos na hora — primeiro é preciso encontrar um selo estígio (a "pista") escondido perto da praça, que revela o ataque e dá início à luta de verdade.
+
+Khemi guarda o confronto final e só libera sua missão depois que as outras 20 cidades estiverem resolvidas. Ao completá-la nessas condições, o chefe local é revelado como o próprio Thoth-Amon (mais forte que o normal) e, ao voltar para entregar a missão, o jogo mostra uma tela de encerramento — o "zerar o jogo". O mundo continua aberto para seguir jogando depois disso.
