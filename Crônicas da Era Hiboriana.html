@@ -133,7 +133,8 @@ const api={on:false};
 const $=id=>document.getElementById(id);
 const glc=$("gl"),fx=$("fx"),g2=fx.getContext("2d");
 let gl,prog,sprog,sfb,stex,staticBuf,staticN=0,dynBuf,U={},SU;
-const SM=2048,STRIDE=10;
+const MOBILE=matchMedia("(pointer:coarse)").matches;
+const SM=MOBILE?1024:2048,NL=MOBILE?10:24,STRIDE=10;
 // ---------- matemática ----------
 const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
 const norm=v=>{const l=Math.hypot(...v)||1;return v.map(a=>a/l)};
@@ -163,7 +164,7 @@ void main(){P=p;N=n;C=c;gl_Position=vp*vec4(p,1.);S=gl_Position;}`;
 const FS=`#version 300 es
 precision highp float;precision highp sampler2DShadow;
 in vec3 P,N;in vec4 C,S;out vec4 o;
-uniform mat4 lvp;uniform sampler2DShadow sm;uniform vec3 moonDir,moonCol,amb,hero;uniform vec4 L[24];uniform vec3 LC[24];uniform float time,aspect,zoom,wet,fogAmt,night;uniform vec3 fogCol;uniform vec2 center;
+uniform mat4 lvp;uniform sampler2DShadow sm;uniform vec3 moonDir,moonCol,amb,hero;uniform vec4 L[${NL}];uniform vec3 LC[${NL}];uniform float time,aspect,zoom,wet,fogAmt,night;uniform vec3 fogCol;uniform vec2 center;
 float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.55);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 p){return nz(p)*.55+nz(p*2.7)*.3+nz(p*7.1)*.15;}
@@ -188,9 +189,9 @@ void main(){
  if(emis<.5){
   vec3 V=normalize(vec3(.6,.6,.6));
   vec4 lp=lvp*vec4(P+n*.06,1.);vec3 s=lp.xyz/lp.w*.5+.5;float sh=1.;
-  if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.&&s.z<1.){sh=0.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)sh+=texture(sm,vec3(s.xy+vec2(a,b)/2048.,s.z-.0015));sh/=9.;}
+  if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.&&s.z<1.){sh=0.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)sh+=texture(sm,vec3(s.xy+vec2(a,b)/${SM}.,s.z-.0015));sh/=9.;}
   vec3 lit=amb*(.7+.3*n.y)+moonCol*max(dot(n,moonDir),0.)*sh,sp=moonCol*pow(max(dot(n,normalize(moonDir+V)),0.),30.)*sh*spec;
-  for(int i=0;i<24;i++){vec3 d=L[i].xyz-P;float r=length(d),R=L[i].w;if(r<R){d/=r;float a=1.-r/R;a*=a;lit+=LC[i]*a*max(dot(n,d)*.8+.2,0.);sp+=LC[i]*a*pow(max(dot(n,normalize(d+V)),0.),24.)*spec;}}
+  for(int i=0;i<${NL};i++){vec3 d=L[i].xyz-P;float r=length(d),R=L[i].w;if(r<R){d/=r;float a=1.-r/R;a*=a;lit+=LC[i]*a*max(dot(n,d)*.8+.2,0.);sp+=LC[i]*a*pow(max(dot(n,normalize(d+V)),0.),24.)*spec;}}
   c=c*lit+sp*.35;
   c*=mix(.62,1.,smoothstep(0.,.55,P.y)+step(abs(P.y),.02));
  }
@@ -242,7 +243,7 @@ Sukhmet:["bk","jungle","fireflies","Tarde úmida na selva","log","palisade","ido
 Aghrapur:["tu","clear","none","Manhã clara","dome","stone","minaret","cypress",1,"guarda corrompido",7,"O Vizir Negro","Jelal, espião do rei","Um vizir comprou a guarda de Turan. O rei Yezdigerd paga por cabeças, e prefere que eu não diga isso alto.","Turan agradece sem testemunhas."],
 Ayodhya:["ve","monsoon","rain","Chuva de monção","dome","stone","stupa","jungle",0,"adorador de Yama",7,"O Vidente Negro","Devi Jasmina","Magos do monte Yimsha enviam adoradores contra o palácio. Um deles carrega a voz dos mestres.","Vendhya não se ajoelha. Aceite o ouro e a gratidão da Devi."],
 Paikang:["kh","mist","petals","Manhã de névoa","pagoda","stone","pagoda","cherry",0,"demônio de jade",6,"O Senhor da Cabeça de Fera","Sábio Feng","Demônios de jade acordaram sob o pagode. Fere-os aço comum, se a mão não tremer.","O sino pode voltar a tocar."]};
-let data,n=0,cf,th,sky,solids=[],lights=[],fires=[],npcs=[],foes=[],gems=[],gemGot=0,city="",props;
+let data,n=0,cf,th,sky,solids=[],lights=[],fires=[],npcs=[],foes=[],gems=[],gemGot=0,city="",props,frameN=0;
 const add=(mesh,x,y,z,sx,sy,sz,col,mat=0,ry=0,rx=0,rz=0)=>{n=emit(data,n,mesh,T(x,y,z,ry,rx,rz),sx,sy,sz,typeof col=="string"?rgb(col):col,mat)};
 const block=(x,z,w,d)=>solids.push([x-w/2,z-d/2,x+w/2,z+d/2]);
 const light=(x,y,z,r,col,fl=1)=>lights.push({x,y,z,r,col,fl,ph:Math.random()*9});
@@ -473,7 +474,7 @@ function update(dt){clock+=dt;const k=keys;const sx=((k.d||k.arrowright)?1:0)-((
  if(msgT>0&&(msgT-=dt)<=0)$("f-say").textContent="";
  $("f-hp").firstChild.style.width=Math.max(0,Math.min(100,P.hp/P.maxHp*100))+"%";$("f-stats").textContent=`HP ${Math.max(0,P.hp)}/${P.maxHp} · Machado Nv.${P.axeLv} · Ouro ${P.gold}`;$("f-sub").textContent=`${Tempo.txt()} · ${CLIMA[cf[1]][0]}`}
 function project(x,y,z){return[(vp[0]*x+vp[4]*y+vp[8]*z+vp[12]+1)/2*fx.clientWidth,(1-(vp[1]*x+vp[5]*y+vp[9]*z+vp[13]))/2*fx.clientHeight,vp[2]*x+vp[6]*y+vp[10]*z+vp[14]]}
-function render(){const dpr=Math.min(devicePixelRatio||1,1.6),w=glc.clientWidth,h=glc.clientHeight;
+function render(){const dpr=Math.min(devicePixelRatio||1,MOBILE?1.1:1.6),w=glc.clientWidth,h=glc.clientHeight;
  for(const c of[glc,fx])if(c.width!=Math.round(w*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}else if(c.height!=Math.round(h*dpr))c.height=Math.round(h*dpr);
  dn=0;figure(P2,HERO);for(const a of npcs)if(Math.hypot(a.x-P2.x,a.z-P2.z)<30)figure(a,a.look);for(const e of foes)foeM(e);
  for(const g of gems)part(T(0,0,0),BALL,g.x,.6+Math.sin(g.t)*.12,g.z,.22,.22,.22,"#7fe8ff",7,0,g.t*2,0);
@@ -482,14 +483,14 @@ function render(){const dpr=Math.min(devicePixelRatio||1,1.6),w=glc.clientWidth,
  gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf.b);gl.bufferData(gl.ARRAY_BUFFER,dyn.subarray(0,dn),gl.DYNAMIC_DRAW);
  sky=skyNow(cf[1]);const moon=norm(sky[1]),lv=look([P2.x+moon[0]*40,moon[1]*40,P2.z+moon[2]*40],[P2.x,0,P2.z]),lvp=mul(ortho(22,22,1,90),lv);
  const scene=()=>{gl.bindVertexArray(staticBuf.v);gl.drawArrays(gl.TRIANGLES,0,staticN);gl.bindVertexArray(dynBuf.v);gl.drawArrays(gl.TRIANGLES,0,dn/STRIDE)};
- gl.enable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,sfb);gl.viewport(0,0,SM,SM);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(sprog);gl.uniformMatrix4fv(SU,false,lvp);scene();
+ gl.enable(gl.DEPTH_TEST);if(!MOBILE||frameN++%2==0){gl.bindFramebuffer(gl.FRAMEBUFFER,sfb);gl.viewport(0,0,SM,SM);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(sprog);gl.uniformMatrix4fv(SU,false,lvp);scene()}
  const asp=w/h,zh=Math.max(zoom,zoom*.8/asp),el=.62,eye=[P2.x+Math.sin(yaw)*Math.cos(el)*40,1+Math.sin(el)*40,P2.z+Math.cos(yaw)*Math.cos(el)*40];
  vp=mul(ortho(zh*asp,zh,1,100),look(eye,[P2.x,1,P2.z]));const hp=project(P2.x,1,P2.z);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,glc.width,glc.height);gl.clearColor(...sky[3],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
  gl.uniformMatrix4fv(U.vp,false,vp);gl.uniformMatrix4fv(U.lvp,false,lvp);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,stex);gl.uniform1i(U.sm,0);
  gl.uniform3fv(U.moonDir,moon);const fl=cf[2]=="storm"&&(clock%7<.12||clock%7>.22&&clock%7<.3)?3:1;gl.uniform3fv(U.moonCol,sky[0].map(v=>v*fl));gl.uniform3fv(U.amb,sky[2].map(v=>v*(fl>1?1.8:1)));gl.uniform3fv(U.fogCol,sky[3]);gl.uniform1f(U.night,sky[6]);gl.uniform1f(U.fogAmt,sky[4]);gl.uniform2f(U.center,P2.x,P2.z);gl.uniform3f(U.hero,hp[0]/fx.clientWidth*2-1,1-hp[1]/fx.clientHeight*2,hp[2]);
  gl.uniform1f(U.time,clock);gl.uniform1f(U.aspect,asp);gl.uniform1f(U.zoom,zh);gl.uniform1f(U.wet,cf[2]=="rain"||cf[2]=="storm"?1:cf[2]=="mist"?.5:0);
- const near24=lights.slice().sort((a,b)=>Math.hypot(a.x-P2.x,a.z-P2.z)-Math.hypot(b.x-P2.x,b.z-P2.z)).slice(0,24),L=new Float32Array(96),LC=new Float32Array(72);
+ const near24=lights.slice().sort((a,b)=>Math.hypot(a.x-P2.x,a.z-P2.z)-Math.hypot(b.x-P2.x,b.z-P2.z)).slice(0,NL),L=new Float32Array(NL*4),LC=new Float32Array(NL*3);
  near24.forEach((l,i)=>{const f=1+l.fl*(Math.sin(clock*11+l.ph)*.08+Math.sin(clock*23+l.ph*3)*.06);L.set([l.x,l.y,l.z,l.r*(.96+f*.04)],i*4);LC.set(l.col.map(c=>c*f*(l.win?sky[6]:sky[5])),i*3)});gl.uniform4fv(U.L,L);gl.uniform3fv(U.LC,LC);scene();
  // brilho, fogo, fumaça e nomes
  g2.setTransform(dpr,0,0,dpr,0,0);g2.clearRect(0,0,w,h);const px=h/(zh*2);
@@ -629,7 +630,7 @@ function structure(t,s="w"){const k=t+s;if(cache[k])return cache[k];const[a,b,r1
 // ---------- jogo ----------
 const cv=document.getElementById("world"),ctx=cv.getContext("2d"),$=id=>document.getElementById(id);
 let vw,vh,dpr,zoom=1;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);vw=cv.clientWidth;vh=cv.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;if(innerWidth<600&&zoom==1)zoom=.8}
+function resize(){dpr=Math.min(devicePixelRatio||1,matchMedia("(pointer:coarse)").matches?1.3:2);vw=cv.clientWidth;vh=cv.clientHeight;cv.width=vw*dpr;cv.height=vh*dpr;if(innerWidth<600&&zoom==1)zoom=.8}
 addEventListener("resize",resize);
 const P={x:59.5,y:70.5,hp:100,maxHp:100,axeLv:1,meat:0,pelts:0,iron:0,gold:0,relics:0,essence:0,hasSpin:false,hasUltimate:false,specialCd:0,ultCd:0,upIdx:0,path:[],dir:1,back:false,walk:0,swing:0,hurt:0};
 const UPGRADES=[
